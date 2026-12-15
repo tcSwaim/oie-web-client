@@ -33,6 +33,11 @@ const SECTION_CAP = 60; // grouped view: max cards rendered per section before "
                         // (grouped mode isn't virtualized, so this bounds the DOM on big servers)
 
 const STATE_ORDER = ['STARTED', 'PAUSED', 'STOPPED'];   // undeployed channels are excluded
+
+// Cards are ordered by channel name, as the classic dashboard is: numbers in numeric order
+// (6101 before 6651, 10 after 9), case ignored.
+const NAME_COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+const byName = (a: any, b: any) => NAME_COLLATOR.compare(String(a.name || ''), String(b.name || ''));
 const STATE_META = {
     STARTED: { label: 'Started', pip: 'ok', color: 'var(--ok, #3ecf8e)' },
     PAUSED: { label: 'Paused', pip: 'warn', color: 'var(--warn)' },
@@ -188,12 +193,13 @@ function CardsView({ onToggleView }: any) {
     }, [all]);
     const filtered = useMemo(() => {
         const q = query.trim().toLowerCase();
+        // Sorted here once: every layout (ungrouped, group, tag, state) takes its cards from this list.
         return all.filter((s: any) => {
             if (stateFilter && s.state !== stateFilter) return false;
             if (!q) return true;
             if (String(s.name || '').toLowerCase().includes(q)) return true;
             return tagsFor(s.channelId).some((t: any) => String(t.name || '').toLowerCase().includes(q));
-        });
+        }).sort(byName);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [all, query, stateFilter, tagsByChannel]);
 
@@ -258,12 +264,13 @@ function CardsView({ onToggleView }: any) {
     /* ---- grouping ---- */
     const sections = useMemo(() => {
         if (groupBy === 'none') return null;
-        const byId = new Map(filtered.map((s: any) => [s.channelId, s]));
         const out: any[] = [];
         if (groupBy === 'group') {
             const used = new Set();
             for (const g of groups) {
-                const members = api.asList(g.channels, 'channel').map((c: any) => byId.get(c.id)).filter(Boolean);
+                // Members in name order (from `filtered`), not the order they were added to the group
+                const ids = new Set(api.asList(g.channels, 'channel').map((c: any) => c.id));
+                const members = filtered.filter((s: any) => ids.has(s.channelId));
                 members.forEach((m: any) => used.add(m.channelId));
                 if (members.length) out.push({ key: g.id, label: g.name, members });
             }

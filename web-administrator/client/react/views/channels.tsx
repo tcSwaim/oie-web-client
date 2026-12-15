@@ -1547,7 +1547,8 @@ export function ChannelsView() {
                 { label: 'Cancel' },
                 {
                     label: 'Move', primary: true,
-                    onClick: async () => !(await moveChannelsToGroup(ids, picker.value)) && false
+                    // true (moved) closes the dialog; false (error, already toasted) keeps it open to retry
+                    onClick: async () => await moveChannelsToGroup(ids, picker.value)
                 }
             ]
         });
