@@ -362,6 +362,21 @@ function CardsView({ onToggleView }: any) {
                             <option value="state">State</option>
                         </select>
                     </label>
+                    {/* Expand/Collapse All: only when grouped; `collapsed` holds the keys of the closed sections */}
+                    {sections && sections.length > 0 && (
+                        <>
+                            <button type="button" className="btn btn-sm btn-ghost" title="Expand all sections"
+                                disabled={sections.every((s: any) => !collapsed.has(s.key))}
+                                onClick={() => setCollapsed(new Set())}>
+                                <Icon name="plus" size={12} />Expand All
+                            </button>
+                            <button type="button" className="btn btn-sm btn-ghost" title="Collapse all sections"
+                                disabled={sections.every((s: any) => collapsed.has(s.key))}
+                                onClick={() => setCollapsed(new Set(sections.map((s: any) => s.key)))}>
+                                <Icon name="minus" size={12} />Collapse All
+                            </button>
+                        </>
+                    )}
                     {stateFilter && <button className="btn btn-sm btn-ghost" onClick={() => setStateFilter(null)}><Icon name="x" size={12} />{(STATE_META as any)[stateFilter] ? (STATE_META as any)[stateFilter].label : stateFilter}</button>}
                 </div>
                 <div className="flex items-center gap-2">
