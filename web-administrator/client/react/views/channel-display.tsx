@@ -7,6 +7,7 @@
  * survive.
  */
 
+import { useState } from 'react';
 import { iconPath } from '../../core/icons.js';
 
 export type ViewMode = 'group' | 'channel';
@@ -27,6 +28,27 @@ export function loadViewMode(): ViewMode {
 
 export function saveViewMode(mode: ViewMode) {
     lsSet('oie-dash-view', mode);
+}
+
+/* Group open/closed state for the Channels and Dashboard group views.
+   Groups start COLLAPSED. A group is open when it differs from the default:
+   `toggled` holds the groups the user flipped by hand, and Expand All /
+   Collapse All set the default and clear the flips, so groups loaded later
+   follow the last Expand All / Collapse All. The `oie-groups-start` key
+   ('expanded') starts them open instead; the e2e fixture sets it so the
+   older specs can click channel rows directly. */
+export function useGroupOpenState() {
+    const [defaultOpen, setDefaultOpen] = useState(() => lsGet('oie-groups-start', 'collapsed') === 'expanded');
+    const [toggled, setToggled] = useState(() => new Set<any>());
+    const isOpen = (groupId: any) => defaultOpen !== toggled.has(groupId);
+    const toggle = (groupId: any) => setToggled(prev => {
+        const next = new Set(prev);
+        if (next.has(groupId)) next.delete(groupId); else next.add(groupId);
+        return next;
+    });
+    const expandAll = () => { setDefaultOpen(true); setToggled(new Set()); };
+    const collapseAll = () => { setDefaultOpen(false); setToggled(new Set()); };
+    return { isOpen, toggle, expandAll, collapseAll };
 }
 
 export const VIEW_MODE_OPTIONS = [

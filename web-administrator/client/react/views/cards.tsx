@@ -164,7 +164,8 @@ function CardsView({ onToggleView }: any) {
     });
     const setGroupBy = (g: any) => { setGroupByState(g); setPrefs({ cardsGroupBy: g }); };
     const [stateFilter, setStateFilter] = useListState<string | null>('dashboard-cards:state', () => null);
-    const [collapsed, setCollapsed] = useState(() => new Set());
+    // Grouped view: keys of the OPEN sections. Empty by default, so every section starts collapsed.
+    const [expanded, setExpanded] = useState(() => new Set());
     const [sectionLimits, setSectionLimits] = useState({} as any);   // grouped view: sectionKey → cards shown
     const [selected, setSelected] = useState(() => new Set());   // selected channelIds (multi-select)
     // Current (since deploy/reset) vs. Lifetime statistics — mirrors the classic
@@ -362,17 +363,17 @@ function CardsView({ onToggleView }: any) {
                             <option value="state">State</option>
                         </select>
                     </label>
-                    {/* Expand/Collapse All: only when grouped; `collapsed` holds the keys of the closed sections */}
+                    {/* Expand/Collapse All: only when grouped; `expanded` holds the keys of the open sections (default: none) */}
                     {sections && sections.length > 0 && (
                         <>
                             <button type="button" className="btn btn-sm btn-ghost" title="Expand all sections"
-                                disabled={sections.every((s: any) => !collapsed.has(s.key))}
-                                onClick={() => setCollapsed(new Set())}>
+                                disabled={sections.every((s: any) => expanded.has(s.key))}
+                                onClick={() => setExpanded(new Set(sections.map((s: any) => s.key)))}>
                                 <Icon name="plus" size={12} />Expand All
                             </button>
                             <button type="button" className="btn btn-sm btn-ghost" title="Collapse all sections"
-                                disabled={sections.every((s: any) => collapsed.has(s.key))}
-                                onClick={() => setCollapsed(new Set(sections.map((s: any) => s.key)))}>
+                                disabled={sections.every((s: any) => !expanded.has(s.key))}
+                                onClick={() => setExpanded(new Set())}>
                                 <Icon name="minus" size={12} />Collapse All
                             </button>
                         </>
@@ -408,7 +409,7 @@ function CardsView({ onToggleView }: any) {
             ) : sections ? (
                 <div className="view-body" onClick={clearSelection}>
                     {sections.map((sec: any) => {
-                        const open = !collapsed.has(sec.key);
+                        const open = expanded.has(sec.key);
                         // Grouped mode isn't virtualized, so cap how many cards a section
                         // renders (bounds the DOM on big servers); "show more" reveals more.
                         const limit = sectionLimits[sec.key] || SECTION_CAP;
@@ -417,7 +418,7 @@ function CardsView({ onToggleView }: any) {
                         return (
                             <div key={sec.key} className="mb-4">
                                 <div role="button" className="flex items-center gap-2 w-full py-1.5 border-b border-line mb-2 cursor-pointer hover:text-accent select-none"
-                                    onClick={(e: any) => { e.stopPropagation(); setCollapsed((c: any) => { const n = new Set(c); if (n.has(sec.key)) n.delete(sec.key); else n.add(sec.key); return n; }); }}>
+                                    onClick={(e: any) => { e.stopPropagation(); setExpanded((c: any) => { const n = new Set(c); if (n.has(sec.key)) n.delete(sec.key); else n.add(sec.key); return n; }); }}>
                                     <Icon name={open ? 'chevD' : 'chevR'} size={14} />
                                     <span className="font-semibold">{sec.label}</span>
                                     <span className="text-text-faint text-[11px]">{sec.members.length}</span>
