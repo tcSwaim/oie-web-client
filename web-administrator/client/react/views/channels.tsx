@@ -58,7 +58,7 @@ import { useListState } from '../list-state.js';
 import { cacheChannelListDisplay, readChannelListDisplay, retainChannelListDisplay } from '../channel-list-cache.js';
 import {
     loadViewMode, saveViewMode, loadTagMode, saveTagMode,
-    VIEW_MODE_OPTIONS, TAG_MODE_OPTIONS, tagRgb, tagIcon
+    VIEW_MODE_OPTIONS, TAG_MODE_OPTIONS, tagRgb, tagIcon, useGroupOpenState
 } from './channel-display.jsx';
 import type { ViewMode, TagMode } from './channel-display.jsx';
 
@@ -724,7 +724,7 @@ export function ChannelsView() {
     const [selected, setSelected] = useListState('channels:selected', () => new Set());   // channel ids
     const lastClickedRef = useRef<any>(null);                     // shift-range anchor (interaction-only)
     const [lastGroupId, setLastGroupId] = useListState<any>('channels:group', () => null);    // last-clicked group row (for Delete Group)
-    const [collapsedGroups, setCollapsedGroups] = useState(() => new Set());   // group ids (default expanded)
+    const groupOpen = useGroupOpenState();   // groups start collapsed
     const [filterText, setFilterText] = useListState('channels:filter', () => '');
     // Groups/Channels arrangement + tag display: Swing's filter-bar toggles,
     // one preference shared with the Dashboard.
@@ -952,21 +952,16 @@ export function ChannelsView() {
     }
 
     function toggleGroupCollapse(groupId: any) {
-        setCollapsedGroups(prev => {
-            const next = new Set(prev);
-            next.has(groupId) ? next.delete(groupId) : next.add(groupId);
-            return next;
-        });
+        groupOpen.toggle(groupId);
     }
 
-    // Expand/Collapse All Groups: collapsedGroups holds the ids of the collapsed groups
-    // (default expanded), so expanding clears it and collapsing fills it with every group id.
+    // Expand/Collapse All Groups (groups start collapsed; see useGroupOpenState).
     function expandAllGroups() {
-        setCollapsedGroups(new Set());
+        groupOpen.expandAll();
     }
 
     function collapseAllGroups() {
-        setCollapsedGroups(new Set(groupedChannels().map((g: any) => g.id)));
+        groupOpen.collapseAll();
     }
 
     function onRowActivate(node: any) {
@@ -1104,7 +1099,7 @@ export function ChannelsView() {
     function visibleChannelIds() {
         if (!groupView) return [...channels].filter(matchesFilter).sort(byName).map(c => c.id);
         return groupedChannels()
-            .filter(g => !collapsedGroups.has(g.id))
+            .filter(g => groupOpen.isOpen(g.id))
             .flatMap(g => [...g.channels].filter(matchesFilter).sort(byName).map(c => c.id));
     }
 
@@ -2069,7 +2064,7 @@ export function ChannelsView() {
         ? (n: any) => (n.kind === 'group' ? false : matchesFilter(n.channel))
         : undefined;
     // Collapsed groups, keyed by the channel-tree rowKey ('grp:<id>').
-    const collapsedKeys = new Set([...collapsedGroups].map((id: any) => 'grp:' + id));
+    const collapsedKeys = new Set(grouped.filter((g: any) => !groupOpen.isOpen(g.id)).map((g: any) => 'grp:' + g.id));
 
     // Counts bar: groups shown (Group view only, as in Swing) / channels shown /
     // enabled — after the filter, and dropping empty groups only while

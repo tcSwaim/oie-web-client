@@ -25,9 +25,19 @@ import { startWebAdmin } from './server-harness.js';
 export const E2E_CONFIG = { engine: { url: 'https://127.0.0.1:1', verifyTls: false } };
 
 type WorkerFixtures = { workerServer: string };
+/** How Channels/Dashboard groups start. The app's default is 'collapsed'; the suite
+ *  defaults to 'expanded' so specs can click channel rows directly. A spec that
+ *  checks the real default sets `test.use({ groupsStart: 'collapsed' })`. */
+type TestFixtures = { groupsStart: 'collapsed' | 'expanded' };
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Playwright's own signature for "no test-scoped fixtures"
-export const test = base.extend<{}, WorkerFixtures>({
+export const test = base.extend<TestFixtures, WorkerFixtures>({
+    groupsStart: ['expanded', { option: true }],
+    context: async ({ context, groupsStart }, use) => {
+        if (groupsStart === 'expanded') {
+            await context.addInitScript(() => { try { localStorage.setItem('oie-groups-start', 'expanded'); } catch { /* opaque origin */ } });
+        }
+        await use(context);
+    },
     workerServer: [async ({}, use, workerInfo) => {
         if (workerInfo.project.name.startsWith('live')) {
             await use(process.env.E2E_BASE_URL || 'http://localhost:3030');

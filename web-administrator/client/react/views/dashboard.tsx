@@ -34,7 +34,7 @@ import * as Tabs from '@radix-ui/react-tabs';   // shadcn/Radix dock tabs
 import * as Popover from '@radix-ui/react-popover';
 import {
     lsGet, lsSet, loadViewMode, saveViewMode, loadTagMode, saveTagMode,
-    VIEW_MODE_OPTIONS, TAG_MODE_OPTIONS, tagRgb, tagPillStyle, tagIcon
+    VIEW_MODE_OPTIONS, TAG_MODE_OPTIONS, tagRgb, tagPillStyle, tagIcon, useGroupOpenState
 } from './channel-display.jsx';
 import { CardsView } from './cards.jsx';
 import { runLifecycle } from './channel-lifecycle.js';
@@ -416,7 +416,7 @@ function DashboardView({ onToggleView }: any) {
     const chosenSelected = statusesFresh || chose ? rememberedSelected : EMPTY_SET;
     const lastClickedRef = useRef<any>(null);              // anchor for shift-range selection (interaction-only)
     const [expandedChannels, setExpandedChannels] = useListState('dashboard:expanded', () => new Set());   // channels showing connector rows
-    const [collapsedGroups, setCollapsedGroups] = useState(() => new Set());     // groups default to expanded
+    const groupOpen = useGroupOpenState();     // groups start collapsed
     const [filterText, setFilterText] = useListState('dashboard:filter', () => '');
     const [chips, setChips] = useListState<any[]>('dashboard:chips', () => []);           // explicit picks: [{ value, kind: 'tag' | 'channel' }]
     const [lifetime, setLifetime] = useState(false);
@@ -785,7 +785,7 @@ function DashboardView({ onToggleView }: any) {
         }
         const ids: any[] = [];
         for (const { group, members } of orderedGroups()) {
-            if (collapsedGroups.has(group.id)) continue;   // children hidden
+            if (!groupOpen.isOpen(group.id)) continue;   // children hidden
             for (const st of members) ids.push(st.channelId);   // already sorted by orderedGroups
         }
         return ids;
@@ -839,25 +839,27 @@ function DashboardView({ onToggleView }: any) {
 
     /* ---- collapse (controlled) -------------------------------------------------
        Two collapse states map onto <TreeTable>'s single collapsedKeys Set:
-       groups default EXPANDED (collapsed when in collapsedGroups); channels
+       groups default COLLAPSED (see useGroupOpenState); channels
        default COLLAPSED (their connectors are hidden until expandedChannels
        holds the channel). So a channel key is "collapsed" unless it is expanded. */
     function buildCollapsedKeys() {
         const set = new Set();
-        for (const groupId of collapsedGroups) set.add(`group:${groupId}`);
+        for (const { group } of groupedStatuses()) {
+            if (!groupOpen.isOpen(group.id)) set.add(`group:${group.id}`);
+        }
         for (const st of statuses) {
             if (!expandedChannels.has(st.channelId)) set.add(`chan:${st.channelId}`);
         }
         return set;
     }
 
-    // Expand/Collapse All Groups (groups default expanded; collapsedGroups lists the collapsed ones).
+    // Expand/Collapse All Groups (groups start collapsed; see useGroupOpenState).
     function expandAllGroups() {
-        setCollapsedGroups(new Set());
+        groupOpen.expandAll();
     }
 
     function collapseAllGroups() {
-        setCollapsedGroups(new Set(groupedStatuses().map(({ group }: any) => group.id)));
+        groupOpen.collapseAll();
     }
 
     function onToggleCollapse(key: any) {
@@ -866,7 +868,7 @@ function DashboardView({ onToggleView }: any) {
             next.has(value) ? next.delete(value) : next.add(value);
             return next;
         };
-        if (key.startsWith('group:')) setCollapsedGroups(prev => toggle(prev, key.slice('group:'.length)));
+        if (key.startsWith('group:')) groupOpen.toggle(key.slice('group:'.length));
         else if (key.startsWith('chan:')) setExpandedChannels(prev => toggle(prev, key.slice('chan:'.length)));
     }
 

@@ -42,9 +42,16 @@ test.describe('card view', () => {
         await openCards(page);
 
         await page.locator('select').first().selectOption('state');
-        // Cards still render, now under state sections.
+        // Sections start collapsed: no cards until a section is opened.
+        await expect(page.getByText('Demo Started')).toHaveCount(0);
+        await expect(page.getByText('Demo Stopped')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Collapse All' })).toBeDisabled();
+
+        // Expand All reveals the cards under their state sections.
+        await page.getByRole('button', { name: 'Expand All' }).click();
         await expect(page.getByText('Demo Started')).toBeVisible();
         await expect(page.getByText('Demo Stopped')).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Expand All' })).toBeDisabled();
     });
 
     test('double-clicking a card opens the message browser', async ({ page }) => {
